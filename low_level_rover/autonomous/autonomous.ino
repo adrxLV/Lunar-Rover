@@ -17,6 +17,7 @@ void setup() {
   servo.write(90);
   timer1_setup();
   Serial.begin(115200);
+//Serial.begin(1000000);
 
   Wire.begin();
   Wire.setClock(400000);

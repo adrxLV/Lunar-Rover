@@ -13,6 +13,8 @@ motors_socket.connect("tcp://lunar-rover-0:5556")
 # Subscribe to SLI Lunar Rover
 sensorsTopicfilter = b"lunar-rover-sensors"
 sensors_socket.setsockopt(zmq.SUBSCRIBE, sensorsTopicfilter)
+sensors_socket.setsockopt(zmq.LINGER, 0)
+motors_socket.setsockopt(zmq.LINGER, 0)
 
 # Motors publisher
 motorsTopic = b"motors-commands"
@@ -35,11 +37,14 @@ while True:
         ddd = json.loads(data)
         print(json.dumps(ddd, indent=4))
     
+    step = step + 1
     commands_body = {
         "v": 0, # [-0.44, -0.162] [0.162, 0.44]
         "w": 0 # [-3.5, -1.48] [1.48, 3.5]
     }
-    motors_socket.send_multipart([motorsTopic, json.dumps(commands_body).encode('utf-8')])
-    motors_socket.send_multipart([tiltMotorTopic, json.dumps({"alpha": 110*math.pi/180}).encode('utf-8')])
+    if step > 10:
+        step = 0
+        motors_socket.send_multipart([motorsTopic, json.dumps(commands_body).encode('utf-8')])
+        #motors_socket.send_multipart([tiltMotorTopic, json.dumps({"alpha": 110*math.pi/180}).encode('utf-8')])
     #motors_socket.send_multipart([setupTopic, json.dumps({"state": "stop"}).encode('utf-8')])
 

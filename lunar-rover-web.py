@@ -18,6 +18,8 @@ motors_socket.connect("tcp://lunar-rover-0.eec:5556")
 # Subscribe to SLI Lunar Rover
 sensorsTopicfilter = b"lunar-rover-sensors"
 sensors_socket.setsockopt(zmq.SUBSCRIBE, sensorsTopicfilter)
+sensors_socket.setsockopt(zmq.LINGER, 0)
+motors_socket.setsockopt(zmq.LINGER, 0)
 
 # Motors publisher
 motorsTopic = b"motors-commands"

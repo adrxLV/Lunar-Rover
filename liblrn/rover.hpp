@@ -6,6 +6,7 @@
 #include <atomic>
 #include <array>
 #include <liblrn/rover-config.hpp>
+#include <liblrn/vec3.hpp>
 
 #include <boost/asio.hpp>
 #include <boost/asio/serial_port_base.hpp>
@@ -14,20 +15,24 @@
 
 namespace lrn {
 
-struct Vec2 {
-    double x, y;
-};
-
 struct SensorReading {
     std::array<std::optional<double>, 3> ir;
     std::array<std::optional<double>, 3> acc;
     std::array<std::optional<double>, 3> gyro;
+    std::optional<double> time;
     std::optional<double> ultrasonic;
 };
 
 struct RobotState {
-    Vec2 pos;
-    double theta;
+    Vec3 position;
+    Vec3 velocity;
+    Vec3 orientation;
+
+    void reset() {
+        position = {0.0, 0.0, 0.0};
+        velocity = {0.0, 0.0, 0.0};
+        orientation = {0.0, 0.0, 0.0};
+    }
 };
 
 enum DriveState {
@@ -36,7 +41,7 @@ enum DriveState {
 };
 
 constexpr std::size_t rover_packet_max = 256;
-constexpr std::string_view data_regex = R"(<(ir|acc|gyr),([0-9]+),([\-?0-9\.,]+)>\r?\n?)";
+constexpr std::string_view data_regex = R"(<(ir|acc|gyr|time),([0-9]+),([\-?0-9\.,]+)>\r?\n?)";
 
 constexpr std::string_view motors_setup_topic = "motors-setup";
 constexpr std::string_view motors_commands_topic = "motors-commands";
@@ -44,6 +49,7 @@ constexpr std::string_view tilt_motor_command_topic = "tilt-motor-command";
 
 constexpr auto BMI323_ACCEL_SCALE_4G = 8.19;
 constexpr auto BMI323_GYRO_SCALE_1000DPS = 32.768;
+constexpr double g_ = 9.8;
 
 typedef struct{
   long int x;    // ADC value for the corresponding distance  (mm)
@@ -113,7 +119,7 @@ public:
 
     RobotState getState();
 
-    Vec2 getGoalPosition();
+    Vec3 getGoalPosition();
 
     void drive(double v, double w);
     void tilt(double theta);
@@ -161,6 +167,7 @@ private:
     void handle_ir_sensors_values(std::vector<double> values);
     void handle_acc_sensors_values(std::vector<double> values);
     void handle_gyro_sensors_values(std::vector<double> values);
+    void handle_time_sensors_values(std::vector<double> values);
     void handle_sensors_value(const std::string &sensor, std::vector<double> values);
 
     // Remote API
@@ -175,8 +182,15 @@ private:
     void handle_tilt_motor_command(const std::string& command);
     void handle_motors_setup(const std::string& command);
 
+    // Calibrate
+    bool do_calibrate = false;
+
     // Last sensors readings
+    double previous_time = 0.0;
     SensorReading last_reading;
+
+    // rover position and orientation
+    RobotState rover_state;
 };
    
 }

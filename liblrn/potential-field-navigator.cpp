@@ -6,7 +6,7 @@
 
 namespace lrn {
 // Utility function for distance
-double dist(const Vec2& a, const Vec2& b) {
+double dist(const Vec3& a, const Vec3& b) {
     return std::hypot(a.x - b.x, a.y - b.y);
 }
 
@@ -26,12 +26,12 @@ void PotentialFieldNavigator::step() {
     const double V_MAX = config.V_MAX;
 
     auto state = rover_.getState();
-    Vec2 goal = rover_.getGoalPosition();
+    Vec3 goal = rover_.getGoalPosition();
     auto sensors = rover_.readSensors();
 
     // Attractive force
-    double dx_att = state.pos.x - goal.x;
-    double dy_att = state.pos.y - goal.y;
+    double dx_att = state.position.x - goal.x;
+    double dy_att = state.position.y - goal.y;
     double fx_att = -K_ATT * dx_att;
     double fy_att = -K_ATT * dy_att;
 
@@ -60,7 +60,7 @@ void PotentialFieldNavigator::step() {
 
     // Compute heading error
     double theta_d = std::atan2(fy, fx);
-    double e_theta = theta_d - state.theta;
+    double e_theta = theta_d - 0;//state.theta;
     while (e_theta > pi) e_theta -= 2 * pi;
     while (e_theta < -pi) e_theta += 2 * pi;
 
@@ -71,7 +71,7 @@ void PotentialFieldNavigator::step() {
     double v = V_MAX * std::cos(e_theta);
     if (v < 0) v = 0;
 
-    if (dist(state.pos, goal) < 0.1) {
+    if (dist(state.position, goal) < 0.1) {
         v = 0;
         omega = 0;
     }

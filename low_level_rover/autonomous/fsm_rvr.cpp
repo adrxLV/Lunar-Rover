@@ -15,7 +15,8 @@ void init_fsm(void) {
 }
 
 void encode_fsm() {
-
+    int ret;
+    
     switch (currentState) {
     case READY:
         //Serial.println("STATE: READY");
@@ -30,12 +31,17 @@ void encode_fsm() {
             //Serial.println(serialIn);
             if (parseFrame(serialIn, currentFrame)) {
                 //Serial.println("Frame parsed OK");
-                currentState = (FSMState)executeCommand(currentFrame);
+                ret = executeCommand(currentFrame);
+                if(ret >=0) 
+                    currentState = (FSMState) ret;
+
                
             }
             else {
                 Serial.println("<err,1,frm>");
-                currentState = READY;
+                // Serial.print("Received: ");
+                // Serial.println(serialIn);
+                //currentState = READY;
             }
              serialIn = "";
         }

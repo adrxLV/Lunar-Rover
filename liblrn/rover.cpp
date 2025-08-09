@@ -9,6 +9,7 @@
 #include <zmq.hpp>
 #include <zmq_addon.hpp>
 #include <nlohmann/json.hpp>
+#include <liblrn/vec3.hpp>
 
 using json = nlohmann::json;
 
@@ -21,6 +22,7 @@ Rover::Rover(const boost::posix_time::milliseconds read_deadline_expiry)
     , read_interbytedeadline_timer_(io_context)
     , serial_port(io_context)
     , is_remote_enabled(false)
+    , rover_state({{0.0, 0.0, 0.0}, {0.0, 0.0, 0.0}, {0.0, 0.0, 0.0}})
 {
     io_context_thread = std::thread([this]() { io_context.run(); });
     data_pieces_regex = std::regex(lrn::data_regex.data());
@@ -73,10 +75,13 @@ void Rover::init(RoverConfig &cfg) {
 
         sensors_publisher = zmq::socket_t{ context, zmq::socket_type::pub };
         motors_subscriber = zmq::socket_t{ context, zmq::socket_type::sub };
-    
+
+        
         sensors_publisher.bind(fmt::format("tcp://*:{}", config.remote.value().port));
         motors_subscriber.bind(fmt::format("tcp://*:{}", config.remote.value().port+1));
-
+        
+        sensors_publisher.set(zmq::sockopt::linger, 0);
+        motors_subscriber.set(zmq::sockopt::linger, 0);
         motors_subscriber.set(zmq::sockopt::subscribe, motors_setup_topic);
         motors_subscriber.set(zmq::sockopt::subscribe, motors_commands_topic);
         motors_subscriber.set(zmq::sockopt::subscribe, tilt_motor_command_topic);
@@ -85,7 +90,7 @@ void Rover::init(RoverConfig &cfg) {
     }
     
     
-    set_connection_parameters(name, 115200, boost::asio::serial_port_base::parity::none, boost::asio::serial_port_base::stop_bits::one);
+    set_connection_parameters(name, 500000, boost::asio::serial_port_base::parity::none, boost::asio::serial_port_base::stop_bits::one);
     open_connection();
     start_async_read();
 }
@@ -96,13 +101,13 @@ SensorReading Rover::readSensors() {
 
 RobotState Rover::getState() {
     // Retrieve robot pose from odometry/state estimator
-    RobotState state{/*pos=*/{0, 0}, /*theta=*/0};
+    RobotState state{/*position=*/{0, 0, 0}, /*velocity=*/{0, 0, 0}, /*orientation=*/{0, 0, 0}};
     return state;
 }
 
-Vec2 Rover::getGoalPosition() {
+Vec3 Rover::getGoalPosition() {
     // Retrieve/set goal
-    return {1, 1};
+    return {1, 1, 0};
 }
 
 void Rover::drive(double v, double w) {
@@ -142,12 +147,14 @@ void Rover::driveWheels(double wl, double wr) {
     const auto dr =  std::clamp(static_cast<int>(ddr), -255, 255);
 
     std::string cmd = fmt::format("<ws,2,{},{}>\r\n", dl, dr);
+    BOOST_LOG_TRIVIAL(trace) << fmt::format("write: {}", cmd);
     write(reinterpret_cast<uint8_t*>(cmd.data()), cmd.length());    
 }
 
 void Rover::tilt(double alpha) {
     double deg = std::clamp(alpha*180.0/std::numbers::pi, 15.0, 100.0);
     std::string cmd = fmt::format("<ss,1,{}>\r\n", static_cast<int>(deg));
+    BOOST_LOG_TRIVIAL(trace) << fmt::format("write: {}", cmd);
     write(reinterpret_cast<uint8_t*>(cmd.data()), cmd.length());    
 }
 
@@ -204,7 +211,7 @@ void Rover::handle_ir_sensors_values(std::vector<double> values) {
         }
         
     }
-    BOOST_LOG_TRIVIAL(warning) << fmt::format("[IR]: {}, {}, {}", last_reading.ir[0].value(), last_reading.ir[1].value(), last_reading.ir[2].value());
+    BOOST_LOG_TRIVIAL(trace) << fmt::format("[IR]: {}, {}, {}", last_reading.ir[0].value(), last_reading.ir[1].value(), last_reading.ir[2].value());
 }
 
 void Rover::handle_acc_sensors_values(std::vector<double> values) {
@@ -218,9 +225,15 @@ void Rover::handle_acc_sensors_values(std::vector<double> values) {
     const double acc_y_g = values[1] / BMI323_ACCEL_SCALE_4G / 1000.0;
     const double acc_z_g = values[2] / BMI323_ACCEL_SCALE_4G / 1000.0;
 
-    last_reading.acc[0] = acc_x_g;
-    last_reading.acc[1] = acc_y_g;
-    last_reading.acc[2] = acc_z_g;    
+    if(do_calibrate) {
+        last_reading.acc[0] = acc_x_g;
+        last_reading.acc[1] = acc_y_g;
+        last_reading.acc[2] = acc_z_g;
+    } else {
+        last_reading.acc[0] = (acc_x_g - config.acc_offset.x)*g_;
+        last_reading.acc[1] = (acc_y_g - config.acc_offset.y)*g_;
+        last_reading.acc[2] = (acc_z_g - config.acc_offset.z)*g_;
+    } 
 }
 
 void Rover::handle_gyro_sensors_values(std::vector<double> values) {
@@ -234,9 +247,28 @@ void Rover::handle_gyro_sensors_values(std::vector<double> values) {
     double gyr_y_dps = values[1]/ BMI323_GYRO_SCALE_1000DPS;
     double gyr_z_dps = values[2]/ BMI323_GYRO_SCALE_1000DPS;
 
-    last_reading.gyro[0] = gyr_x_dps;
-    last_reading.gyro[1] = gyr_y_dps;
-    last_reading.gyro[2] = gyr_z_dps;
+    if(do_calibrate) {
+        last_reading.gyro[0] = gyr_x_dps;
+        last_reading.gyro[1] = gyr_y_dps;
+        last_reading.gyro[2] = gyr_z_dps;
+    } else {
+        last_reading.gyro[0] = (gyr_x_dps - config.gyro_offset.x) * std::numbers::pi/180.0;
+        last_reading.gyro[1] = (gyr_y_dps - config.gyro_offset.y) * std::numbers::pi/180.0;
+        last_reading.gyro[2] = (gyr_z_dps - config.gyro_offset.z) * std::numbers::pi/180.0;
+    }
+    
+}
+
+void Rover::handle_time_sensors_values(std::vector<double> values) {
+
+    if(values.size() != 1) {
+        BOOST_LOG_TRIVIAL(error) << fmt::format("[rover]: Time expected {} values, but got {}", 1, values.size());
+        return;
+    }
+
+    double time = values[0];
+
+    last_reading.time = time;
 }
 
 void Rover::handle_sensors_value(const std::string &sensor, std::vector<double> values) {
@@ -247,6 +279,8 @@ void Rover::handle_sensors_value(const std::string &sensor, std::vector<double> 
         handle_acc_sensors_values(std::move(values));
     } else if(sensor == "gyr"){
         handle_gyro_sensors_values(std::move(values));
+    } else if(sensor == "time"){
+        handle_time_sensors_values(std::move(values));
     } else {
         BOOST_LOG_TRIVIAL(error) << fmt::format("[rover]: Unknown sensor '{}'", sensor);
     }
@@ -290,6 +324,9 @@ void Rover::handle_read_packet(boost::asio::streambuf &buffer, std::size_t /*byt
             BOOST_LOG_TRIVIAL(warning) << "\nCount does NOT match number of values!\n";
         }
         ++current_match;
+    }
+    if(!has_readings) {
+        BOOST_LOG_TRIVIAL(warning) << fmt::format("unexpected message from rover: {}", line);
     }
 
     if(is_remote_enabled && has_readings) {
@@ -367,15 +404,32 @@ void Rover::handle_motors_setup(const std::string& command) {
 
     const auto state_ = j["state"];
     bool ready = false;
+    bool calibrate = false;
     if(state_.is_boolean()) {
         ready = state_.get<bool>();
     } else if(state_.is_string()) {
         ready = state_.get<std::string>() == "run";
+        calibrate = state_.get<std::string>() == "calibrate";
+        rover_state.reset();
+        previous_time = 0.0;
+    }
+
+    if(calibrate) {
+        do_calibrate = true;
+        ready = true;
+    } else {
+        do_calibrate = false;
     }
 
     BOOST_LOG_TRIVIAL(trace) << fmt::format("Motor setup: run={}", ready);
 
-    std::string cmd = fmt::format("<{},{}>\r\n", ready ? "start" : "stop", ready ? 100 : 0);
+    std::string cmd;
+    if(ready) {
+        cmd = fmt::format("<start,1,{}>\r\n", config.update_rate_ms);
+    } else {
+        cmd = fmt::format("<stop,0>\r\n");
+    }
+    BOOST_LOG_TRIVIAL(trace) << fmt::format("write: {}", cmd);
     write(reinterpret_cast<uint8_t*>(cmd.data()), cmd.length());
 }
 

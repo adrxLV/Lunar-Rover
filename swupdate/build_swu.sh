@@ -22,7 +22,7 @@ fi
 PRODUCT_NAME="sli-lunar-rover"
 CONTAINER_VER=$version
 IMAGES="$executable_filename"
-FILES="sw-description lunar-rover-shellscript.sh $IMAGES"
+FILES="sw-description lunar-rover-shellscript.sh lunar-rover-imu-offset.py $IMAGES"
 SWU_PACKAGE=${PRODUCT_NAME}_${CONTAINER_VER}.swu
 
 sh_file_sha256=$(openssl dgst -sha256 < $__dir/lunar-rover-shellscript.sh | awk '{print $2}')
@@ -31,6 +31,7 @@ cp $dist_dir/$executable_filename $__dir
 
 pushd $__dir
 cp sw-description.template sw-description
+cp ../lunar-rover-imu-offset.py lunar-rover-imu-offset.py
 sed -i "s|/\*VERSION_PLACEHOLDER\*/|$version|g" sw-description
 sed -i "s|/\*SH_SHA256_PLACEHOLDER\*/|$sh_file_sha256|g" sw-description
 sed -i "s|/\*SHA256_PLACEHOLDER\*/|$file_sha256|g" sw-description
@@ -44,6 +45,7 @@ mv ${SWU_PACKAGE} $root_folder
 #cleanup
 rm sw-description
 rm $executable_filename
+rm lunar-rover-imu-offset.py
 
 popd
 

@@ -10,7 +10,7 @@
             "request": "launch",
             "program": "${command:cmake.launchTargetPath}",
             "MIMode": "gdb",
-            "args": ["--log_severity", "trace"],
+            "args": ["--log_severity", "debug"],
             "stopAtEntry": false,
             "stopAtConnect": true,
             //"visualizerFile": "${workspaceFolder}/NatvisFile.natvis",

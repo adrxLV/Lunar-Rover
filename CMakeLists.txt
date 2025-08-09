@@ -45,6 +45,7 @@ target_sources(lrn_lib
     liblrn/rover-remote-config.cpp
     liblrn/rover-executor.cpp
     liblrn/rover.cpp
+    liblrn/vec3.cpp
 )
 
 target_sources(lrn_lib
@@ -62,6 +63,7 @@ target_sources(lrn_lib
     liblrn/rover-remote-config.hpp
     liblrn/rover-executor.hpp
     liblrn/rover.hpp
+    liblrn/vec3.hpp
 )
 
 target_link_libraries(lrn_lib 

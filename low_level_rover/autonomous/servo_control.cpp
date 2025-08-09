@@ -11,6 +11,8 @@ int parser_servo_cam(Frame * p_frm){
   
 }else{
   Serial.println("<err,1,ang>");
+  Serial.print("Received:");
+  Serial.println(p_frm->val1);
   return -1;
 }
 }
@@ -30,10 +32,10 @@ int parser_servo(String* data){
       // Serial.print(",");
       // Serial.print(MAX_ANGLE);
       // Serial.println(">");
-      Serial.print("<err 1 ang>");
-      Serial.print(MIN_ANGLE);
-      Serial.print(" ");
-      Serial.println(MAX_ANGLE);
+      Serial.print("<err,1,ang>");
+      // Serial.print(MIN_ANGLE);
+      // Serial.print(" ");
+      // Serial.println(MAX_ANGLE);
     }
   }
   return -1;    // more payloads than required

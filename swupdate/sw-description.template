@@ -12,6 +12,10 @@ software =
                 filename = "lunar-rover-nav";          
                 path = "/usr/bin/lunar-rover-nav";
                 sha256 = "/*SHA256_PLACEHOLDER*/";
+            },
+            {
+                filename = "lunar-rover-imu-offset.py";          
+                path = "/root/lunar-rover-imu-offset.py";
             }
         );
         scripts: (

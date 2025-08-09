@@ -10,7 +10,7 @@ extern bmi323_data_t sensor_data;
 const unsigned long DefaultFrequencyMS = 1000;
 unsigned long SampleFrequency_MS;
 unsigned long LastStampReceivingFrame;
-const unsigned long ConsiderMotion = 3;
+const unsigned long ConsiderMotion = 4000;
 const Frame Stop = { CMD_STOP,"stop",2,0,0};
 
 
@@ -56,7 +56,7 @@ void timer1_start(void)
 
 void timer1_start(unsigned int time_ms)
 {
-    unsigned int  ms2reg;
+    unsigned long int  ms2reg;
     ms2reg = time_ms;
     SampleFrequency_MS = time_ms;
     ms2reg = 15625 * ms2reg / 1000 - 1;
@@ -108,7 +108,7 @@ void readSensors() {
 bool handleSerialInput(String & serialIn) {
     bool frameReady = false;
     //Serial.println("handle Serial");
-    if (Serial.available()) {
+    if (Serial.available()>0) {
 
         char c = Serial.read();
         serialIn += c;
@@ -127,9 +127,15 @@ void check_receiving_speed_frames(void){
    
     if (motors_in_motion()) {
         time_now = millis();
-        if (time_now > ConsiderMotion * SampleFrequency_MS + LastStampReceivingFrame) {
+<<<<<<< HEAD
+       // if (time_now > ConsiderMotion * SampleFrequency_MS + LastStampReceivingFrame) {
+       //     parser_motors(&Stop);
+       // }
+=======
+        if (time_now > ConsiderMotion + LastStampReceivingFrame) {
             parser_motors(&Stop);
         }
+>>>>>>> 8a53eb87f4c715d53279f2638dc1ca3b177035d4
     }
 }
 

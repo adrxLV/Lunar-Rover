@@ -168,7 +168,7 @@ bool parseFrame(const String& rawInput, Frame& frame) {
 }
 
 int executeCommand(const Frame& f) {
-    int ret = 0;
+    int ret = -1;
     Frame temp;
     //Serial.println("Execute Command");
     switch (f.type) {
@@ -180,10 +180,9 @@ int executeCommand(const Frame& f) {
         // Serial.println(f.val1);
 
         if(f.length == 1){
-          if(f.val1>=20 && f.val1 <=1000){
-
-
+          if(f.val1 >= 0 && f.val1 <= 1000){
             timer1_start(f.val1);
+            Serial.println(f.val1);
             //Serial.println(ms);
           }
         }
@@ -230,6 +229,7 @@ int executeCommand(const Frame& f) {
         break;
     default:        
         Serial.println("Action: UNKNOWN command");
+
     }
 
     return ret;
